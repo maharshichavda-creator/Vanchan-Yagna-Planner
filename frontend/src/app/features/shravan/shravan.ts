@@ -69,6 +69,18 @@ import { YagnaApi, errorMessage } from '../../core/yagna-api';
         </ul>
       }
     </section>
+
+    @if (confirming()) {
+      <div class="modal-backdrop" (click)="cancelComplete()">
+        <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <p>શું તમારે ખરેખર શ્રવણ નો આ સ્લોટ પૂર્ણ થઇ ગયો છે?</p>
+          <div class="actions modal-actions">
+            <button type="button" (click)="cancelComplete()">No</button>
+            <button type="button" class="primary" (click)="confirmComplete()">Yes</button>
+          </div>
+        </div>
+      </div>
+    }
   `
 })
 export class Shravan implements OnInit {
@@ -82,6 +94,7 @@ export class Shravan implements OnInit {
   protected readonly hasOpenBooking = computed(() => this.bookings().some((b) => b.status === 'BOOKED'));
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly confirming = signal<ShravanBooking | null>(null);
   protected readonly error = signal('');
 
   ngOnInit(): void {
@@ -94,7 +107,19 @@ export class Shravan implements OnInit {
   }
 
   protected complete(booking: ShravanBooking): void {
-    this.run(this.api.completeShravan(booking.id, this.hariId), true);
+    this.confirming.set(booking);
+  }
+
+  protected cancelComplete(): void {
+    this.confirming.set(null);
+  }
+
+  protected confirmComplete(): void {
+    const booking = this.confirming();
+    this.confirming.set(null);
+    if (booking) {
+      this.run(this.api.completeShravan(booking.id, this.hariId), true);
+    }
   }
 
   private run(request: ReturnType<YagnaApi['bookShravan']>, celebrate = false): void {

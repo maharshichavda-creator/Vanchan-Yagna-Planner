@@ -69,6 +69,18 @@ import { YagnaApi, errorMessage, gujaratiNumber } from '../../core/yagna-api';
         </ul>
       }
     </section>
+
+    @if (confirming()) {
+      <div class="modal-backdrop" (click)="cancelComplete()">
+        <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <p>શું તમારે ખરેખર વાંચન નો આ સ્લોટ પૂર્ણ થઇ ગયો છે?</p>
+          <div class="actions modal-actions">
+            <button type="button" (click)="cancelComplete()">No</button>
+            <button type="button" class="primary" (click)="confirmComplete()">Yes</button>
+          </div>
+        </div>
+      </div>
+    }
   `
 })
 export class Vanchan implements OnInit {
@@ -83,6 +95,7 @@ export class Vanchan implements OnInit {
   protected readonly ebookUrl = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly confirming = signal<VanchanBooking | null>(null);
   protected readonly error = signal('');
 
   ngOnInit(): void {
@@ -95,7 +108,19 @@ export class Vanchan implements OnInit {
   }
 
   protected complete(booking: VanchanBooking): void {
-    this.run(this.api.completeVanchan(booking.id, this.hariId), true);
+    this.confirming.set(booking);
+  }
+
+  protected cancelComplete(): void {
+    this.confirming.set(null);
+  }
+
+  protected confirmComplete(): void {
+    const booking = this.confirming();
+    this.confirming.set(null);
+    if (booking) {
+      this.run(this.api.completeVanchan(booking.id, this.hariId), true);
+    }
   }
 
   private run(request: ReturnType<YagnaApi['bookVanchan']>, celebrate = false): void {
