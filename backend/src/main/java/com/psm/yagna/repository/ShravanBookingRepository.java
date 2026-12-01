@@ -10,6 +10,9 @@ public interface ShravanBookingRepository extends JpaRepository<ShravanBooking, 
 
     boolean existsByHaribhaktIdAndStatus(Long haribhaktId, BookingStatus status);
 
+    @Query("select coalesce(max(b.roundNo), 1) from ShravanBooking b")
+    int findCurrentRound();
+
     @Query("select b from ShravanBooking b join fetch b.track where b.haribhakt.id = :haribhaktId order by b.bookingDate desc, b.id desc")
     List<ShravanBooking> findByHaribhakt(Long haribhaktId);
 

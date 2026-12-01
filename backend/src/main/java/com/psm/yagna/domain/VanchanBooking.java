@@ -17,7 +17,7 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "vanchan_booking", uniqueConstraints =
-        @UniqueConstraint(name = "uk_vanchan_book_start_page", columnNames = {"book_id", "start_page"}))
+        @UniqueConstraint(name = "uk_vanchan_round_book_start_page", columnNames = {"round_no", "book_id", "start_page"}))
 public class VanchanBooking {
 
     @Id
@@ -31,6 +31,10 @@ public class VanchanBooking {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "book_id", nullable = false)
     private VanchanBook book;
+
+    /** Pass over all books; starts again at 1 once every page has been handed out. */
+    @Column(name = "round_no", nullable = false, columnDefinition = "integer not null default 1")
+    private int roundNo = 1;
 
     @Column(name = "booking_date", nullable = false)
     private LocalDate bookingDate;
@@ -54,9 +58,11 @@ public class VanchanBooking {
     protected VanchanBooking() {
     }
 
-    public VanchanBooking(Haribhakt haribhakt, VanchanBook book, LocalDate bookingDate, int startPage, int endPage) {
+    public VanchanBooking(Haribhakt haribhakt, VanchanBook book, int roundNo, LocalDate bookingDate, int startPage,
+                          int endPage) {
         this.haribhakt = haribhakt;
         this.book = book;
+        this.roundNo = roundNo;
         this.bookingDate = bookingDate;
         this.startPage = startPage;
         this.endPage = endPage;
@@ -89,6 +95,10 @@ public class VanchanBooking {
 
     public int getEndPage() {
         return endPage;
+    }
+
+    public int getRoundNo() {
+        return roundNo;
     }
 
     public BookingStatus getStatus() {

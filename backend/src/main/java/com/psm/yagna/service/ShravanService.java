@@ -16,12 +16,16 @@ import com.psm.yagna.repository.ShravanBookingRepository;
 import com.psm.yagna.repository.ShravanTrackRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ShravanService {
+
+    private record NextTrack(ShravanTrack track, int round) {
+    }
 
     private final ShravanBookingRepository bookingRepository;
     private final ShravanTrackRepository trackRepository;
@@ -38,7 +42,19 @@ public class ShravanService {
 
     @Transactional(readOnly = true)
     public ShravanSummaryDto summary() {
-        return new ShravanSummaryDto(trackRepository.count(), trackRepository.countUnallocated());
+        long remaining = nextTrack().map(next -> trackRepository.countUnallocated(next.round())).orElse(0L);
+        return new ShravanSummaryDto(trackRepository.count(), remaining);
+    }
+
+    /** The next track to hand out; once every track is used in this round, the first track of a new round. */
+    private Optional<NextTrack> nextTrack() {
+        int round = bookingRepository.findCurrentRound();
+        Optional<ShravanTrack> unallocated = trackRepository.findUnallocated(round, PageRequest.of(0, 1)).stream().findFirst();
+        if (unallocated.isPresent()) {
+            return Optional.of(new NextTrack(unallocated.get(), round));
+        }
+        return trackRepository.findAllInOrder(PageRequest.of(0, 1)).stream().findFirst()
+                .map(first -> new NextTrack(first, round + 1));
     }
 
     @Transactional(readOnly = true)
@@ -56,9 +72,10 @@ public class ShravanService {
         // Serialize allocation so two haribhakts can never be handed the same audio track.
         lockRepository.lockByName(AllocationLock.SHRAVAN)
                 .orElseThrow(() -> new IllegalStateException("Shravan allocation lock missing"));
-        ShravanTrack track = trackRepository.findUnallocated(PageRequest.of(0, 1)).stream().findFirst()
-                .orElseThrow(() -> new ConflictException("All audio tracks have been allocated. No more shravan slots are available"));
-        return ShravanBookingDto.from(bookingRepository.save(new ShravanBooking(haribhakt, track, LocalDate.now())));
+        NextTrack next = nextTrack()
+                .orElseThrow(() -> new ConflictException("No audio tracks are available for shravan yet"));
+        return ShravanBookingDto.from(bookingRepository.save(
+                new ShravanBooking(haribhakt, next.track(), next.round(), LocalDate.now())));
     }
 
     @Transactional

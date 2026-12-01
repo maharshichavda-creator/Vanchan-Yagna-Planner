@@ -17,7 +17,7 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "shravan_booking", uniqueConstraints =
-        @UniqueConstraint(name = "uk_shravan_track", columnNames = "track_id"))
+        @UniqueConstraint(name = "uk_shravan_round_track", columnNames = {"round_no", "track_id"}))
 public class ShravanBooking {
 
     @Id
@@ -31,6 +31,10 @@ public class ShravanBooking {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "track_id", nullable = false)
     private ShravanTrack track;
+
+    /** Pass over all tracks; starts again at 1 once every track has been handed out. */
+    @Column(name = "round_no", nullable = false, columnDefinition = "integer not null default 1")
+    private int roundNo = 1;
 
     @Column(name = "booking_date", nullable = false)
     private LocalDate bookingDate;
@@ -48,9 +52,10 @@ public class ShravanBooking {
     protected ShravanBooking() {
     }
 
-    public ShravanBooking(Haribhakt haribhakt, ShravanTrack track, LocalDate bookingDate) {
+    public ShravanBooking(Haribhakt haribhakt, ShravanTrack track, int roundNo, LocalDate bookingDate) {
         this.haribhakt = haribhakt;
         this.track = track;
+        this.roundNo = roundNo;
         this.bookingDate = bookingDate;
     }
 

@@ -39,9 +39,11 @@ public class SchemaMigration implements ApplicationRunner {
             log.info("Migration: haribhakt.baps_id is now optional");
         }
 
-        // A haribhakt may book several vanchan or shravan slots on the same date.
+        // Obsolete constraints: one slot per haribhakt per date, and page ranges / tracks unique across all rounds
+        // (they are now unique per round, because allocation starts again once everything has been handed out).
         for (String[] constraint : new String[][] {
-                {"vanchan_booking", "uk_vanchan_haribhakt_date"}, {"shravan_booking", "uk_shravan_haribhakt_date"}}) {
+                {"vanchan_booking", "uk_vanchan_haribhakt_date"}, {"shravan_booking", "uk_shravan_haribhakt_date"},
+                {"vanchan_booking", "uk_vanchan_book_start_page"}, {"shravan_booking", "uk_shravan_track"}}) {
             List<String> existing = jdbc.queryForList("""
                     select constraint_name from information_schema.table_constraints
                     where lower(table_name) = ? and lower(constraint_name) = ? and table_schema = current_schema()

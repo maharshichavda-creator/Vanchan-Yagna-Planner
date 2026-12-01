@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VanchanService {
 
-    /** The first page that has not been handed out yet. */
-    private record NextPage(VanchanBook book, int page) {
+    /** The first page that has not been handed out yet in the current round. */
+    private record NextPage(VanchanBook book, int page, int round) {
     }
 
     private final VanchanBookingRepository bookingRepository;
@@ -46,12 +46,12 @@ public class VanchanService {
     public VanchanSummaryDto summary() {
         List<VanchanBook> books = bookRepository.findAllByOrderBySequenceNoAsc();
         int totalPages = books.stream().mapToInt(VanchanBook::getTotalPages).sum();
-        int allocated = bookingRepository.findFirstByOrderByBookSequenceNoDescEndPageDesc()
-                .map(last -> books.stream()
-                        .filter(b -> b.getSequenceNo() < last.getBook().getSequenceNo())
-                        .mapToInt(VanchanBook::getTotalPages).sum() + last.getEndPage())
-                .orElse(0);
         Optional<NextPage> next = nextPage();
+        int allocated = next
+                .map(n -> books.stream()
+                        .filter(b -> b.getSequenceNo() < n.book().getSequenceNo())
+                        .mapToInt(VanchanBook::getTotalPages).sum() + n.page() - 1)
+                .orElse(0);
         return new VanchanSummaryDto(pagesPerBooking, books.size(), totalPages, allocated, totalPages - allocated,
                 next.map(n -> n.book().getTitle()).orElse(null), next.map(NextPage::page).orElse(null));
     }
@@ -74,11 +74,11 @@ public class VanchanService {
         lockRepository.lockByName(AllocationLock.VANCHAN)
                 .orElseThrow(() -> new IllegalStateException("Vanchan allocation lock missing"));
         NextPage next = nextPage()
-                .orElseThrow(() -> new ConflictException("All pages have been allocated. No more vanchan slots are available"));
+                .orElseThrow(() -> new ConflictException("No vanchan books are available yet"));
         // A booking never spans two books: the last booking of a book may be shorter than the usual size.
         int end = Math.min(next.page() + pagesPerBooking - 1, next.book().getTotalPages());
         VanchanBooking saved = bookingRepository.save(
-                new VanchanBooking(haribhakt, next.book(), LocalDate.now(), next.page(), end));
+                new VanchanBooking(haribhakt, next.book(), next.round(), LocalDate.now(), next.page(), end));
         return VanchanBookingDto.from(saved, pushpNumber(saved));
     }
 
@@ -87,17 +87,21 @@ public class VanchanService {
         return bookingRepository.countByIdLessThanEqual(booking.getId());
     }
 
+    /** After the last page of the last book, allocation starts again at page 1 of the first book (next round). */
     private Optional<NextPage> nextPage() {
-        Optional<VanchanBooking> last = bookingRepository.findFirstByOrderByBookSequenceNoDescEndPageDesc();
+        Optional<VanchanBook> firstBook = bookRepository.findAllByOrderBySequenceNoAsc().stream().findFirst();
+        Optional<VanchanBooking> last = bookingRepository.findFirstByOrderByRoundNoDescBookSequenceNoDescEndPageDesc();
         if (last.isEmpty()) {
-            return bookRepository.findAllByOrderBySequenceNoAsc().stream().findFirst().map(b -> new NextPage(b, 1));
+            return firstBook.map(b -> new NextPage(b, 1, 1));
         }
+        int round = last.get().getRoundNo();
         VanchanBook book = last.get().getBook();
         if (last.get().getEndPage() < book.getTotalPages()) {
-            return Optional.of(new NextPage(book, last.get().getEndPage() + 1));
+            return Optional.of(new NextPage(book, last.get().getEndPage() + 1, round));
         }
-        return bookRepository.findFirstBySequenceNoGreaterThanOrderBySequenceNoAsc(book.getSequenceNo())
-                .map(b -> new NextPage(b, 1));
+        Optional<NextPage> nextBook = bookRepository.findFirstBySequenceNoGreaterThanOrderBySequenceNoAsc(book.getSequenceNo())
+                .map(b -> new NextPage(b, 1, round));
+        return nextBook.isPresent() ? nextBook : firstBook.map(b -> new NextPage(b, 1, round + 1));
     }
 
     @Transactional

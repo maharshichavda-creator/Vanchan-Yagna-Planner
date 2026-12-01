@@ -90,10 +90,19 @@ class BookingFlowTests {
         assertThat(third.bookTitle()).isEqualTo("Test Book B");
         assertThat(third.startPage()).isEqualTo(1);
         assertThat(third.endPage()).isEqualTo(10);
-        assertThat(vanchanService.summary().remainingPages()).isZero();
-        assertThat(vanchanService.summary().nextBookTitle()).isNull();
+        assertThat(vanchanService.summary().remainingPages()).isEqualTo(30);
+        assertThat(vanchanService.summary().nextBookTitle()).isEqualTo("Test Book A");
+        assertThat(vanchanService.summary().nextStartPage()).isEqualTo(1);
 
+        // everything has been handed out: allocation starts again from the first page of the first book
         vanchanService.complete(second.id(), b.id());
+        VanchanBookingDto wrapped = vanchanService.book(b.id());
+        assertThat(wrapped.bookTitle()).isEqualTo("Test Book A");
+        assertThat(wrapped.startPage()).isEqualTo(1);
+        assertThat(wrapped.endPage()).isEqualTo(15);
+        assertThat(wrapped.pushpNumber()).isEqualTo(4L);
+        assertThat(vanchanService.summary().remainingPages()).isEqualTo(15);
+        assertThat(vanchanService.summary().nextStartPage()).isEqualTo(16);
         assertThatThrownBy(() -> vanchanService.book(b.id())).isInstanceOf(ConflictException.class);
     }
 
@@ -147,8 +156,13 @@ class BookingFlowTests {
         ShravanBookingDto third = shravanService.book(a.id());
 
         assertThat(List.of(first, second, third)).extracting(x -> x.track().sequenceNo()).containsExactly(1, 2, 3);
-        assertThat(shravanService.summary().remainingTracks()).isZero();
+        assertThat(shravanService.summary().remainingTracks()).isEqualTo(3);
         shravanService.complete(second.id(), b.id());
+
+        // every track has been handed out: allocation starts again from the first track
+        ShravanBookingDto wrapped = shravanService.book(b.id());
+        assertThat(wrapped.track().sequenceNo()).isEqualTo(1);
+        assertThat(shravanService.summary().remainingTracks()).isEqualTo(2);
         assertThatThrownBy(() -> shravanService.book(b.id())).isInstanceOf(ConflictException.class);
     }
 

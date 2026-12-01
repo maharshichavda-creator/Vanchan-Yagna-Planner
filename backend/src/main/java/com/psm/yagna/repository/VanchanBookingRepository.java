@@ -20,7 +20,7 @@ public interface VanchanBookingRepository extends JpaRepository<VanchanBooking, 
     @Query("select b from VanchanBooking b join fetch b.haribhakt join fetch b.book order by b.bookingDate desc, b.id desc")
     List<VanchanBooking> findAllWithDetails();
 
-    /** The booking that currently marks the end of everything handed out so far. */
+    /** The booking that currently marks the end of everything handed out so far (in the latest round). */
     @EntityGraph(attributePaths = "book")
-    Optional<VanchanBooking> findFirstByOrderByBookSequenceNoDescEndPageDesc();
+    Optional<VanchanBooking> findFirstByOrderByRoundNoDescBookSequenceNoDescEndPageDesc();
 }

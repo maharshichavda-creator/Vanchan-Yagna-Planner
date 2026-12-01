@@ -10,13 +10,16 @@ public interface ShravanTrackRepository extends JpaRepository<ShravanTrack, Long
 
     @Query("""
             select t from ShravanTrack t
-            where not exists (select 1 from ShravanBooking b where b.track = t)
+            where not exists (select 1 from ShravanBooking b where b.track = t and b.roundNo = :roundNo)
             order by t.sequenceNo
             """)
-    List<ShravanTrack> findUnallocated(Pageable pageable);
+    List<ShravanTrack> findUnallocated(int roundNo, Pageable pageable);
 
-    @Query("select count(t) from ShravanTrack t where not exists (select 1 from ShravanBooking b where b.track = t)")
-    long countUnallocated();
+    @Query("select count(t) from ShravanTrack t where not exists (select 1 from ShravanBooking b where b.track = t and b.roundNo = :roundNo)")
+    long countUnallocated(int roundNo);
+
+    @Query("select t from ShravanTrack t order by t.sequenceNo")
+    List<ShravanTrack> findAllInOrder(Pageable pageable);
 
     @Query("select coalesce(max(t.sequenceNo), 0) from ShravanTrack t")
     int findMaxSequenceNo();
